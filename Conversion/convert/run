@@ -1,0 +1,1 @@
+PYTHONPATH=../ml python3 export.py >log 2>&1; tail -10 log

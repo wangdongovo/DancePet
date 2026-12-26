@@ -1,0 +1,14 @@
+{
+  "name": "dancepet",
+  "version": "1.10.0",
+  "private": true,
+  "scripts": {
+    "commitlint": "commitlint",
+    "hooks": "sh scripts/install-hooks.sh"
+  },
+  "buildNumber": 26,
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0"
+  }
+}

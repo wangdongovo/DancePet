@@ -1,0 +1,117 @@
+name: Package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS build host (output is always arm64)
+        type: choice
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-26
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Commitlint and version
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Check commit messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]] && git merge-base --is-ancestor "$BASE" "$HEAD_SHA"; then
+            npm run commitlint -- --from "$BASE" --to "$HEAD_SHA" --verbose
+          else
+            git rev-list "$HEAD_SHA" | while read -r commit; do
+              git show -s --format=%B "$commit" | npm run commitlint -- --verbose
+            done
+          fi
+      - name: Check version against release tags
+        id: version
+        run: node scripts/check-version.cjs >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: validate
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    name: Build DancePet.app
+    # Cross-compile to avoid contention for hosted Apple Silicon machines.
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Verify SDK and model assets
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk macosx --show-sdk-version)
+          echo "macOS SDK $sdk on $(uname -m)"
+          test "${sdk%%.*}" -ge 26
+          git lfs fsck
+          for file in models/maggie.onnx models/vision_encoder.onnx_data; do
+            test "$(stat -f %z "$file")" -gt 100000000
+          done
+
+      - name: Build
+        run: zsh ./build.command
+
+      - name: Archive
+        id: archive
+        run: |
+          ver=$(plutil -extract CFBundleShortVersionString raw -o - DancePet.app/Contents/Info.plist)
+          zip="DancePet-${ver}-arm64.zip"
+          lipo DancePet.app/Contents/MacOS/DancePet -verify_arch arm64
+          lipo DancePet.app/Contents/Frameworks/libonnxruntime.1.23.2.dylib -verify_arch arm64
+          ditto -c -k --keepParent DancePet.app "$zip"
+          codesign --verify --strict --deep DancePet.app
+          test -x DancePet.app/Contents/MacOS/DancePet
+          unzip -tq "$zip"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: DancePet-macos-arm64
+          path: ${{ steps.archive.outputs.zip }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Release
+        if: needs.validate.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.archive.outputs.version }}
+          ZIP_PATH: ${{ steps.archive.outputs.zip }}
+          REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          gh release create "$TAG" "$ZIP_PATH" \
+            --target "$COMMIT_SHA" \
+            --title "DancePet $TAG" \
+            --notes "DancePet $TAG（macOS arm64，macOS 26+）非商业测试版自动构建产物。" \
+            --latest \
+            --repo "$REPO"

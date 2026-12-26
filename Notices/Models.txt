@@ -1,0 +1,13 @@
+DancePet 1.7 – noncommercial test build
+SAM 2.1 Hiera Tiny, Meta Platforms, Inc. and affiliates (Apache 2.0, SAM2-LICENSE)
+https://github.com/facebookresearch/sam2
+ONNX export by onnx-community, https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX
+MaGGIe: Mask Guided Gradual Human Instance Matting, CVPR 2024
+Chuong Huynh, Seoung Wug Oh, Abhinav Shrivastava, Joon-Young Lee
+https://github.com/hmchuong/MaGGIe (CC BY-NC 4.0, MaGGIe-code.md)
+https://huggingface.co/chuonghm/maggie-video-vim2k5-cvpr24 (weights CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)
+Adapted for local ONNX inference. Dense OS8 decoder, ASPP and bidirectional temporal aggregation exported at fixed size. Sparse CUDA heads omitted. Custom edge refinement. No endorsement implied.
+RVM: Robust High-Resolution Video Matting with Temporal Guidance, Peter Lin et al.
+https://github.com/PeterL1n/RobustVideoMatting/releases/tag/v1.0.0
+MobileNetV3 1280x720 s0.375 FP16, GPLv3 (Resources/LICENSE).
+ONNX Runtime 1.23.2, Microsoft Corporation. See ONNXRuntime-LICENSE and ThirdPartyNotices.txt.

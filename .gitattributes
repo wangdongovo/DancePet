@@ -1,0 +1,2 @@
+models/maggie.onnx filter=lfs diff=lfs merge=lfs -text
+models/vision_encoder.onnx_data filter=lfs diff=lfs merge=lfs -text
